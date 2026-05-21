@@ -3,8 +3,9 @@
 public partial class App : Application
 {
     // Varsayılan Site
-    private const string DefaultUrl = "https://dizilla.to";
-    //private const string DefaultUrl = "https://www.fullhdfilmizlesene.life";
+    //private const string DefaultUrl = "https://dizilla.to";
+    //private const string DefaultUrl = "https://www.fullhdfilmizlesene.life";dizipal.im
+    private const string DefaultUrl = "https://dizipal.im";
 
     public App()
     {

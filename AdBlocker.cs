@@ -42,7 +42,7 @@ public static class AdBlocker
         "criteo.com", "taboola.com", "outbrain.com", "adnxs.com",
         "rubiconproject.com", "pubmatic.com", "openx.net", "smartadserver.com",
         "amazon-adsystem.com", "advertising.com", "gemius.pl", "hotjar.com",
-        "yandex.metrika", "scorecardresearch.com", "onesignal.com",
+        "yandex.metrika", "scorecardresearch.com", "onesignal.com", "546slotbar.com", "pichive.online", "dplayer82.site",
         
         // Agresif Reklam Ağları
         "popads.net", "popcash.net", "propellerads.com", "adsterra.com",

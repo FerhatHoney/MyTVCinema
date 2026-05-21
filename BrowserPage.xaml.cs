@@ -62,24 +62,33 @@ public partial class BrowserPage : ContentPage
         if (LoadingSpinner != null) { LoadingSpinner.IsRunning = false; LoadingSpinner.IsVisible = false; }
 
         InjectJS(@"
-        // 1. Odaklanma Çerçevesi (Kumanda için)
-        var style = document.createElement('style');
-        style.innerHTML = ':focus { outline: 4px solid #FFD700 !important; outline-offset: -2px !important; box-shadow: 0 0 20px rgba(255, 215, 0, 0.8) !important; z-index: 2147483647 !important; } ';
-        
-        // 2. Sayfa içi Pop-up ve Reklam Elementlerini Gizle
-        style.innerHTML += '.ad-banner, .popup, iframe[src*=""bet""], iframe[src*=""casino""], a[target=""_blank""] > img { display: none !important; pointer-events: none !important; }';
-        document.head.appendChild(style);
+        // 1. Reklam Temizleyici Fonksiyonu Tanımla
+        function cleanAds() {
+            // Görünür olanları gizle
+            var style = document.createElement('style');
+            style.innerHTML = '.ad-banner, .popup, iframe[src*=""bet""], iframe[src*=""casino""], a[target=""_blank""] > img { display: none !important; }';
+            document.head.appendChild(style);
 
-        // 3. Tıklama ile açılan Yönlendirmeleri (Pop-under) ÖLDÜR
-        window.open = function() { console.log('Reklam engellendi!'); return null; };
-        
-        // 4. Ekrana gizlenmiş görünmez tıklama tuzaklarını temizle
+            // Dinamik gelenleri hemen kaldır
+            document.querySelectorAll('.ad-banner, .popup, iframe[src*=""bet""], iframe[src*=""casino""]').forEach(el => el.remove());
+            
+            // Tıklama yönlendirmelerini öldür
+            window.open = function() { return null; };
+        }
+
+        // 2. İlk çalıştırma
+        cleanAds();
+
+        // 3. Kalıcı koruma: Her 2 saniyede bir tekrarla (SAYFA DEĞİŞSE BİLE SİLMEYE DEVAM EDER)
+        setInterval(cleanAds, 2000);
+
+        // 4. Click Listener (Tıklama anında yakala)
         document.addEventListener('click', function(e) {
-            var target = e.target;
-            // Eğer tıklanan şey bir reklam linki ise tıklamayı iptal et
-            if(target.tagName === 'A' && (target.href.includes('bet') || target.href.includes('casino') || target.href.includes('ad'))) {
+            var target = e.target.closest('a');
+            if(target && (target.href.includes('bet') || target.href.includes('casino') || target.href.includes('ad'))) {
                 e.preventDefault();
                 e.stopPropagation();
+                console.log('Reklam tıklaması engellendi.');
             }
         }, true);
     ");
@@ -323,24 +332,37 @@ public partial class BrowserPage : ContentPage
 
             if(settings != null)
             {
+                // DONANIM HIZLANDIRMA (En yüksek performans için)
                 androidWebView.SetLayerType(LayerType.Hardware, null);
+                
                 settings.JavaScriptEnabled = true;
                 settings.DomStorageEnabled = true;
-                settings.MediaPlaybackRequiresUserGesture = false;
-                settings.SetSupportMultipleWindows(false); // Yeni pencere/sekme açılmasını YASAKLAR
-                settings.JavaScriptCanOpenWindowsAutomatically = false; // JS ile popup fırlatılmasını YASAKLAR
+                settings.MediaPlaybackRequiresUserGesture = false; // Videoların otomatik başlaması için kritik
+                settings.SetSupportMultipleWindows(false); // Reklam popup'larını engellemek için
+                settings.JavaScriptCanOpenWindowsAutomatically = false;
+                
+                // PERFORMANS VE GÖRÜNÜM AYARLARI
+                settings.CacheMode = CacheModes.Default; 
                 settings.LoadWithOverviewMode = true;
                 settings.UseWideViewPort = true;
-                settings.UserAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+                settings.BuiltInZoomControls = false;
+                settings.DisplayZoomControls = false;
+                
+                // TV'lerde masaüstü sitesi daha iyi çalışır
+                // ModifyWebView metodunun içinde:
+                settings.UserAgentString = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";                
+                settings.BlockNetworkImage = false;
             }
 
-            androidWebView.OverScrollMode = OverScrollMode.IfContentScrolls;
+            androidWebView.OverScrollMode = OverScrollMode.Never;
             androidWebView.VerticalScrollBarEnabled = false;
             androidWebView.HorizontalScrollBarEnabled = false;
+            
+            // Fokus ayarları (D-Pad ile gezinebilmek için)
             androidWebView.Focusable = true;
-            androidWebView.FocusableInTouchMode = true; 
+            androidWebView.FocusableInTouchMode = true;
             androidWebView.RequestFocus();
-
+            
             androidWebView.SetWebViewClient(new CustomWebViewClient());
             androidWebView.SetWebChromeClient(new FullScreenWebChromeClient(Platform.CurrentActivity!));
 #endif
@@ -349,7 +371,15 @@ public partial class BrowserPage : ContentPage
 
     public void InjectJS(string script)
     {
-        try { MainThread.BeginInvokeOnMainThread(() => TvBrowser.EvaluateJavaScriptAsync(script)); } catch { }
+        // Zaten MainThread'deysek boşuna kuyruğa sokma, direkt çalıştır
+        if (MainThread.IsMainThread)
+        {
+            TvBrowser.EvaluateJavaScriptAsync(script);
+        }
+        else
+        {
+            MainThread.BeginInvokeOnMainThread(() => TvBrowser.EvaluateJavaScriptAsync(script));
+        }
     }
 
 #if ANDROID
@@ -394,14 +424,27 @@ public partial class BrowserPage : ContentPage
     }
 
     public class CustomWebViewClient : WebViewClient
+{
+    public override WebResourceResponse? ShouldInterceptRequest(Android.Webkit.WebView? view, IWebResourceRequest? request)
     {
-        public override WebResourceResponse? ShouldInterceptRequest(Android.Webkit.WebView? view, IWebResourceRequest? request)
+        string url = request?.Url?.ToString() ?? "";
+        
+        // 1. KENDİ REKLAM ENGELLEYİCİNİ ÇALIŞTIR
+        if (AdBlocker.IsAd(url))
         {
-            if (request?.Url != null && AdBlocker.IsAd(request.Url.ToString())) 
-                return new WebResourceResponse("text/plain", "utf-8", null);
-            return base.ShouldInterceptRequest(view, request);
+            // Reklamı boş bir veri ile döndür (Sayfa yüklemeyi durdurur)
+            return new WebResourceResponse("text/plain", "utf-8", new System.IO.MemoryStream());
         }
-        public override void OnReceivedSslError(Android.Webkit.WebView? view, SslErrorHandler? handler, SslError? error) => handler?.Proceed();
+
+        // 2. KRİTİK: Reklam Domainlerini Kökten Kes
+        // "four.pichive.online" gibi domainleri gördüğün an engelleyebilirsin.
+        if (url.Contains("pichive") || url.Contains("dplayer") || url.Contains("ad") || url.Contains("bet"))
+        {
+             return new WebResourceResponse("text/plain", "utf-8", new System.IO.MemoryStream());
+        }
+
+        return base.ShouldInterceptRequest(view, request);
     }
+}
 #endif
 }

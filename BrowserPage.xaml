@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MyTVCinema.BrowserPage"
+             BackgroundColor="Black"
+             NavigationPage.HasNavigationBar="False">
+
+    <Grid>
+        <WebView x:Name="TvBrowser"
+                 HorizontalOptions="Fill"
+                 VerticalOptions="Fill"
+                 Navigated="TvBrowser_Navigated"/>
+
+        <ActivityIndicator x:Name="LoadingSpinner"
+                           IsRunning="True"
+                           Color="#FFD700"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"/>
+
+        <BoxView x:Name="MouseCursor"
+                 Color="Red"
+                 WidthRequest="20"
+                 HeightRequest="20"
+                 CornerRadius="10"
+                 HorizontalOptions="Start"
+                 VerticalOptions="Start"
+                 TranslationX="0"
+                 TranslationY="0"
+                 IsVisible="True" 
+                 ZIndex="999"
+                 InputTransparent="True"/>
+
+        <Button x:Name="SettingsBtn"
+                Text="⚙️ Site Değiştir"
+                TextColor="White"
+                BackgroundColor="#333333"
+                FontSize="10"
+                Padding="5"
+                HeightRequest="30"
+                HorizontalOptions="End"
+                VerticalOptions="Start"
+                Margin="0,20,20,0"
+                ZIndex="100"
+                Clicked="ChangeSite_Clicked"/>
+
+        <Label x:Name="StatusLabel"
+               Text="MOUSE AÇIK"
+               TextColor="White"
+               BackgroundColor="#99000000"
+               FontSize="12"
+               Padding="10"
+               HorizontalOptions="Start"
+               VerticalOptions="Start"
+               Margin="20,20,0,0"
+               IsVisible="True"
+               ZIndex="998"/>
+
+        
+    </Grid>
+</ContentPage>

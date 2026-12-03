@@ -3,6 +3,8 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Android.Views;
+using AndroidX.Activity;
+using AndroidX.Core.View;
 
 namespace MyTVCinema;
 
@@ -10,11 +12,19 @@ namespace MyTVCinema;
     Theme = "@style/Maui.SplashTheme",
     MainLauncher = true,
     Exported = true,
+    Icon = "@drawable/appicon2",
+    Banner = "@drawable/appicon2",
     LaunchMode = LaunchMode.SingleTop,
     ScreenOrientation = ScreenOrientation.Landscape,
     HardwareAccelerated = true,
-    ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation)]
-[IntentFilter(new[] { Intent.ActionMain }, Categories = new[] { Intent.CategoryLeanbackLauncher })]
+    ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation |
+                           ConfigChanges.UiMode | ConfigChanges.ScreenLayout |
+                           ConfigChanges.SmallestScreenSize | ConfigChanges.Density |
+                           ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden |
+                           ConfigChanges.Navigation)]
+[IntentFilter(
+    new[] { Intent.ActionMain },
+    Categories = new[] { Intent.CategoryLeanbackLauncher, Intent.CategoryDefault })]
 public class MainActivity : MauiAppCompatActivity
 {
     public static event Func<KeyEvent, bool>? OnDispatchKeyEvent;
@@ -25,49 +35,58 @@ public class MainActivity : MauiAppCompatActivity
         base.OnCreate(savedInstanceState);
 
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
-        Window?.AddFlags(WindowManagerFlags.HardwareAccelerated);
+        HideSystemBars();
 
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+        OnBackPressedDispatcher.AddCallback(this, new TvBackCallback(this));
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus)
+            HideSystemBars();
+    }
+
+    public void HideSystemBars()
+    {
+        if (Window == null) return;
+
+        WindowCompat.SetDecorFitsSystemWindows(Window, false);
+        var controller = WindowCompat.GetInsetsController(Window, Window.DecorView);
+        if (controller != null)
         {
-            Window?.SetDecorFitsSystemWindows(false);
-            var c = Window.InsetsController;
-            if (c != null)
-            {
-                c.Hide(WindowInsets.Type.StatusBars() | WindowInsets.Type.NavigationBars());
-                c.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
-            }
-        }
-        else
-        {
-#pragma warning disable CS0618
-            Window.DecorView.SystemUiVisibility = (StatusBarVisibility)(
-                SystemUiFlags.Fullscreen |
-                SystemUiFlags.HideNavigation |
-                SystemUiFlags.ImmersiveSticky |
-                SystemUiFlags.LayoutStable |
-                SystemUiFlags.LayoutHideNavigation |
-                SystemUiFlags.LayoutFullscreen);
-#pragma warning restore CS0618
+            controller.Hide(WindowInsetsCompat.Type.SystemBars());
+            controller.SystemBarsBehavior = WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
         }
     }
 
-    // Tuşları Yakala
     public override bool DispatchKeyEvent(KeyEvent? e)
     {
-        // Geri tuşu hariç diğerlerini sayfaya sor
         if (e != null && e.KeyCode != Keycode.Back && OnDispatchKeyEvent != null)
         {
-            if (OnDispatchKeyEvent.Invoke(e)) return true;
+            if (OnDispatchKeyEvent.Invoke(e))
+                return true;
         }
         return base.DispatchKeyEvent(e);
     }
 
-    // Geri Tuşunu Yakala
-    public override void OnBackPressed()
+    private sealed class TvBackCallback : OnBackPressedCallback
     {
-        // Sayfa "Ben geri gidebilirim" derse çıkma
-        if (OnBackKey != null && OnBackKey.Invoke()) return;
+        private readonly MainActivity _activity;
 
-        base.OnBackPressed();
+        public TvBackCallback(MainActivity activity) : base(true)
+        {
+            _activity = activity;
+        }
+
+        public override void HandleOnBackPressed()
+        {
+            if (OnBackKey != null && OnBackKey.Invoke())
+                return;
+
+            Enabled = false;
+            _activity.OnBackPressedDispatcher.OnBackPressed();
+            Enabled = true;
+        }
     }
 }

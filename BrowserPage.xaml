@@ -6,55 +6,297 @@
              NavigationPage.HasNavigationBar="False">
 
     <Grid>
-        <WebView x:Name="TvBrowser"
-                 HorizontalOptions="Fill"
-                 VerticalOptions="Fill"
-                 Navigated="TvBrowser_Navigated"/>
+        <!-- Ana Tarayıcı (Çökme durumunda otomatik yenilenebilmesi için WebViewHost içinde) -->
+        <ContentView x:Name="WebViewHost"
+                     HorizontalOptions="Fill"
+                     VerticalOptions="Fill">
+            <WebView x:Name="TvBrowser"
+                     HorizontalOptions="Fill"
+                     VerticalOptions="Fill"
+                     Navigating="TvBrowser_Navigating"
+                     Navigated="TvBrowser_Navigated" />
+        </ContentView>
+        <!-- Gerçek Zamanlı İnce Yükleme Çubuğu -->
+        <ProgressBar x:Name="PageProgressBar"
+                     Progress="0"
+                     ProgressColor="#FFD700"
+                     BackgroundColor="Transparent"
+                     HeightRequest="4"
+                     VerticalOptions="Start"
+                     HorizontalOptions="Fill"
+                     IsVisible="False"
+                     ZIndex="150"
+                     InputTransparent="True" />
 
+        <!-- Yüklenme Göstergesi -->
         <ActivityIndicator x:Name="LoadingSpinner"
-                           IsRunning="True"
+                           IsRunning="False"
+                           IsVisible="False"
                            Color="#FFD700"
+                           WidthRequest="44"
+                           HeightRequest="44"
                            HorizontalOptions="Center"
-                           VerticalOptions="Center"/>
+                           VerticalOptions="Center"
+                           ZIndex="50" />
 
-        <BoxView x:Name="MouseCursor"
-                 Color="Red"
-                 WidthRequest="20"
-                 HeightRequest="20"
-                 CornerRadius="10"
-                 HorizontalOptions="Start"
-                 VerticalOptions="Start"
-                 TranslationX="0"
-                 TranslationY="0"
-                 IsVisible="True" 
-                 ZIndex="999"
-                 InputTransparent="True"/>
+        <!-- Üst HUD (4 sn hareketsizlikte otomatik gizlenir) -->
+        <Grid x:Name="HudBar"
+              VerticalOptions="Start"
+              Padding="20,16"
+              ColumnDefinitions="Auto,*,Auto"
+              ZIndex="100"
+              InputTransparent="False">
 
-        <Button x:Name="SettingsBtn"
-                Text="⚙️ Site Değiştir"
-                TextColor="White"
-                BackgroundColor="#333333"
-                FontSize="10"
-                Padding="5"
-                HeightRequest="30"
-                HorizontalOptions="End"
+            <Border Grid.Column="0"
+                    BackgroundColor="#B3000000"
+                    Stroke="#55FFFFFF"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="14,8">
+                <Label x:Name="StatusLabel"
+                       Text="FARE MODU • Menü: Ayarlar • Ch +/-: Kaydır"
+                       TextColor="White"
+                       FontSize="14"
+                       VerticalOptions="Center" />
+            </Border>
+
+            <Button x:Name="SettingsBtn"
+                    Grid.Column="2"
+                    Text="⚙ Ayarlar"
+                    TextColor="White"
+                    BackgroundColor="#CC1F1F1F"
+                    BorderColor="#77FFFFFF"
+                    BorderWidth="1"
+                    CornerRadius="8"
+                    FontSize="15"
+                    Padding="18,8"
+                    HeightRequest="44"
+                    Clicked="OpenSettings_Clicked" />
+        </Grid>
+
+        <!-- Alt Bildirim (Toast) -->
+        <Border x:Name="ToastBorder"
+                IsVisible="False"
+                BackgroundColor="#DD111111"
+                Stroke="#66FFD700"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 10"
+                Padding="20,10"
+                Margin="0,0,0,32"
+                HorizontalOptions="Center"
+                VerticalOptions="End"
+                ZIndex="900"
+                InputTransparent="True">
+            <Label x:Name="ToastLabel"
+                   TextColor="White"
+                   FontSize="16"
+                   HorizontalTextAlignment="Center" />
+        </Border>
+
+        <!-- TV Uyumlu D-Pad Ayarlar Paneli -->
+        <Grid x:Name="SettingsOverlay"
+              IsVisible="False"
+              BackgroundColor="#CC000000"
+              ZIndex="950">
+
+            <Border BackgroundColor="#18181B"
+                    Stroke="#44FFFFFF"
+                    StrokeThickness="1.5"
+                    StrokeShape="RoundRectangle 16"
+                    WidthRequest="680"
+                    MaximumHeightRequest="650"
+                    Padding="24"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center">
+
+                <ScrollView>
+                    <VerticalStackLayout Spacing="14">
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Tarayıcı Ayarları"
+                                   TextColor="White"
+                                   FontSize="22"
+                                   FontAttributes="Bold"
+                                   VerticalOptions="Center" />
+                            <Button x:Name="CloseSettingsBtn"
+                                    Grid.Column="1"
+                                    Text="✕ Kapat"
+                                    TextColor="White"
+                                    BackgroundColor="#3F3F46"
+                                    CornerRadius="8"
+                                    FontSize="14"
+                                    Padding="14,6"
+                                    Clicked="CloseSettings_Clicked" />
+                        </Grid>
+
+                        <!-- Hızlı Gezinti Çubuğu -->
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+                            <Button Grid.Column="0"
+                                    Text="◀ Geri"
+                                    TextColor="White"
+                                    BackgroundColor="#27272A"
+                                    CornerRadius="8"
+                                    FontSize="14"
+                                    HeightRequest="42"
+                                    Clicked="GoBack_Clicked" />
+                            <Button Grid.Column="1"
+                                    Text="İleri ▶"
+                                    TextColor="White"
+                                    BackgroundColor="#27272A"
+                                    CornerRadius="8"
+                                    FontSize="14"
+                                    HeightRequest="42"
+                                    Clicked="GoForward_Clicked" />
+                            <Button Grid.Column="2"
+                                    Text="↻ Yenile"
+                                    TextColor="White"
+                                    BackgroundColor="#27272A"
+                                    CornerRadius="8"
+                                    FontSize="14"
+                                    HeightRequest="42"
+                                    Clicked="Reload_Clicked" />
+                            <Button Grid.Column="3"
+                                    Text="⌂ Ana Sayfa"
+                                    TextColor="White"
+                                    BackgroundColor="#27272A"
+                                    CornerRadius="8"
+                                    FontSize="14"
+                                    HeightRequest="42"
+                                    Clicked="GoHome_Clicked" />
+                        </Grid>
+
+                        <!-- Adres Çubuğu -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Web Sitesi Adresi" TextColor="#A1A1AA" FontSize="14" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <Entry x:Name="UrlEntry"
+                                       Grid.Column="0"
+                                       Placeholder="https://ornek.com"
+                                       PlaceholderColor="#71717A"
+                                       TextColor="White"
+                                       BackgroundColor="#27272A"
+                                       FontSize="16"
+                                       HeightRequest="46"
+                                       ReturnType="Go"
+                                       Completed="GoUrl_Clicked" />
+                                <Button x:Name="GoUrlBtn"
+                                        Grid.Column="1"
+                                        Text="Git &amp; Kaydet"
+                                        TextColor="Black"
+                                        BackgroundColor="#FFD700"
+                                        FontAttributes="Bold"
+                                        CornerRadius="8"
+                                        FontSize="15"
+                                        Padding="16,0"
+                                        HeightRequest="46"
+                                        Clicked="GoUrl_Clicked" />
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <!-- Ayar Anahtarları -->
+                        <Border BackgroundColor="#27272A" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="14,10">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <VerticalStackLayout>
+                                    <Label Text="Reklam Engelleyici" TextColor="White" FontSize="16" FontAttributes="Bold" />
+                                    <Label Text="Varsayılan kapalıdır. Seçiminiz kaydedilir." TextColor="#A1A1AA" FontSize="13" />
+                                </VerticalStackLayout>
+                                <Switch x:Name="AdBlockSwitch"
+                                        Grid.Column="1"
+                                        OnColor="#22C55E"
+                                        ThumbColor="White"
+                                        VerticalOptions="Center"
+                                        Toggled="AdBlockSwitch_Toggled" />
+                            </Grid>
+                        </Border>
+
+                        <Border BackgroundColor="#27272A" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="14,10">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <VerticalStackLayout>
+                                    <Label Text="Masaüstü Görünümü" TextColor="White" FontSize="16" FontAttributes="Bold" />
+                                    <Label Text="Açık: Masaüstü Chrome • Kapalı: Mobil Chrome" TextColor="#A1A1AA" FontSize="13" />
+                                </VerticalStackLayout>
+                                <Switch x:Name="DesktopModeSwitch"
+                                        Grid.Column="1"
+                                        OnColor="#3B82F6"
+                                        ThumbColor="White"
+                                        VerticalOptions="Center"
+                                        Toggled="DesktopModeSwitch_Toggled" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Konfor & Bakım Butonları -->
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+                            <Button x:Name="CursorSpeedBtn"
+                                    Grid.Column="0"
+                                    Text="Hız: Normal"
+                                    TextColor="White"
+                                    BackgroundColor="#3F3F46"
+                                    CornerRadius="8"
+                                    FontSize="14"
+                                    HeightRequest="44"
+                                    Clicked="CycleCursorSpeed_Clicked" />
+
+                            <Button x:Name="ZoomBtn"
+                                    Grid.Column="1"
+                                    Text="Yazı: %100"
+                                    TextColor="White"
+                                    BackgroundColor="#3F3F46"
+                                    CornerRadius="8"
+                                    FontSize="14"
+                                    HeightRequest="44"
+                                    Clicked="CycleZoom_Clicked" />
+
+                            <Button Grid.Column="2"
+                                    Text="★ Favori Ekle"
+                                    TextColor="White"
+                                    BackgroundColor="#3F3F46"
+                                    CornerRadius="8"
+                                    FontSize="14"
+                                    HeightRequest="44"
+                                    Clicked="AddBookmark_Clicked" />
+
+                            <Button Grid.Column="3"
+                                    Text="Önbellek Sil"
+                                    TextColor="White"
+                                    BackgroundColor="#7F1D1D"
+                                    CornerRadius="8"
+                                    FontSize="14"
+                                    HeightRequest="44"
+                                    Clicked="ClearCache_Clicked" />
+                        </Grid>
+
+                        <!-- Kayıtlı Favoriler -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Kayıtlı Siteler (Hızlı Erişim)" TextColor="#A1A1AA" FontSize="14" />
+                            <VerticalStackLayout x:Name="BookmarksContainer" Spacing="6" />
+                        </VerticalStackLayout>
+
+                        <!-- Sistem WebView Sürüm Bilgisi -->
+                        <Label x:Name="WebViewInfoLabel"
+                               Text="Motor: Kontrol ediliyor..."
+                               TextColor="#71717A"
+                               FontSize="12"
+                               HorizontalTextAlignment="End" />
+
+                    </VerticalStackLayout>
+                </ScrollView>
+            </Border>
+        </Grid>
+
+        <!-- Sanal Fare İmleci (Birebir korundu) -->
+        <Border x:Name="MouseCursor"
+                BackgroundColor="#E6EF4444"
+                Stroke="White"
+                StrokeThickness="2"
+                StrokeShape="RoundRectangle 12"
+                WidthRequest="24"
+                HeightRequest="24"
+                HorizontalOptions="Start"
                 VerticalOptions="Start"
-                Margin="0,20,20,0"
-                ZIndex="100"
-                Clicked="ChangeSite_Clicked"/>
-
-        <Label x:Name="StatusLabel"
-               Text="MOUSE AÇIK"
-               TextColor="White"
-               BackgroundColor="#99000000"
-               FontSize="12"
-               Padding="10"
-               HorizontalOptions="Start"
-               VerticalOptions="Start"
-               Margin="20,20,0,0"
-               IsVisible="True"
-               ZIndex="998"/>
-
-        
+                TranslationX="0"
+                TranslationY="0"
+                IsVisible="True"
+                ZIndex="999"
+                InputTransparent="True" />
     </Grid>
 </ContentPage>
